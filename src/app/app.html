@@ -1,0 +1,271 @@
+<header class="site-header">
+  <a class="brand" href="#" aria-label="AutoVinder startpagina">
+    <span class="brand-mark">V</span>
+    <span>Auto<span class="brand-accent">Vinder</span></span>
+  </a>
+  <nav class="main-nav" aria-label="Hoofdnavigatie">
+    <a class="nav-link active" href="#aanbod">Auto's zoeken</a>
+    <a class="nav-link" href="#waarom">Over AutoVinder</a>
+  </nav>
+  <div class="header-actions">
+    @if (token()) {
+      <button class="dealer-account-link" (click)="openModal('my-listings')">Mijn advertenties</button>
+      @if (accountType() === 'dealer') {
+        <button class="dealer-account-link" (click)="openModal('dealer-portal')">Dealerportaal</button>
+      }
+      @if (dealerPlansError()) { <p class="form-error" role="alert">{{ dealerPlansError() }}</p> }
+      <button class="account-button" (click)="signOut()" [title]="'Uitloggen als ' + accountEmail()">
+        <span class="account-avatar">{{ accountEmail().charAt(0).toUpperCase() }}</span>
+        <span class="account-label">Uitloggen</span>
+      </button>
+    } @else {
+      <button class="login-button" (click)="openModal('login')">Inloggen</button>
+    }
+    <button class="button button-dark header-sell" (click)="openModal('sell')">
+      <span class="plus">+</span> Verkoop je auto
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-image" aria-hidden="true"></div>
+    <div class="hero-content">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> AutoVinder · Voor elke bestuurder, elk merk</div>
+      <h1>Goed gezelschap<br />begint op <em>vier wielen.</em></h1>
+      <p class="hero-copy">Ontdek je volgende auto van elk merk of verkoop 'm aan iemand die 'm net zo bijzonder vindt als jij.</p>
+      <div class="hero-proof">
+        <span class="proof-avatars"><i>J</i><i>M</i><i>L</i></span>
+        <span>Voor autoliefhebbers, door autoliefhebbers</span>
+      </div>
+    </div>
+    <div class="hero-stamp"><span>VAG</span><span>GOOD<br />DRIVE</span><span class="stamp-arrow">↗</span></div>
+  </section>
+
+  <section class="search-panel" aria-label="Zoek een auto">
+    <div class="search-heading">
+      <div><span class="section-kicker">JOUW VOLGENDE RIT</span><h2>Vind jouw match</h2></div>
+      <span class="stock-note"><span class="stock-dot"></span> Elke dag nieuwe vondsten</span>
+    </div>
+    <div class="search-controls">
+      <label class="search-field query-field">
+        <span class="field-label">Waar ben je naar op zoek?</span>
+        <span class="input-with-icon"><span class="search-icon">⌕</span>
+          <input type="search" placeholder="Merk, model of locatie" [ngModel]="searchText()" (ngModelChange)="searchText.set($event)" />
+        </span>
+      </label>
+      <label class="search-field">
+        <span class="field-label">Merk</span>
+        <select [ngModel]="selectedMake()" (ngModelChange)="selectedMake.set($event)">
+          @for (make of makes; track make) { <option [value]="make">{{ make }}</option> }
+        </select>
+      </label>
+      <button class="button button-green search-button" (click)="loadCars()">Bekijk aanbod <span>→</span></button>
+    </div>
+    <div class="brand-strip">
+      <span class="brand-strip-label">ALLE MERKEN WELKOM</span>
+      <button (click)="selectedMake.set('Volkswagen')">Volkswagen</button>
+      <button (click)="selectedMake.set('BMW')">BMW</button>
+      <button (click)="selectedMake.set('Mercedes-Benz')">Mercedes-Benz</button>
+      <button (click)="selectedMake.set('Toyota')">Toyota</button>
+      <button (click)="selectedMake.set('Tesla')">Tesla</button>
+      <span class="brand-strip-note">En nog veel meer <span>↗</span></span>
+    </div>
+  </section>
+
+  @if (apiUnavailable()) {
+    <div class="status-banner" role="status">
+      <span class="status-icon">i</span>
+      <span>De verbinding met AutoVinder is niet beschikbaar. Je bekijkt voorbeeldadvertenties.</span>
+      <button (click)="loadCars()">Opnieuw proberen</button>
+    </div>
+  }
+
+  <section class="listings" id="aanbod">
+    <div class="listings-heading">
+      <div>
+        <span class="section-kicker">MET LIEFDE GESELECTEERD</span>
+        <h2>Net binnen <span class="heading-period">.</span></h2>
+        <p>Een mooie selectie wagens die op zoek zijn naar jou.</p>
+      </div>
+      <label class="sort-control"><span>Sorteer op</span>
+        <select [ngModel]="sortOrder()" (ngModelChange)="sortOrder.set($event)">
+          <option>Aanbevolen</option><option>Prijs laag-hoog</option><option>Nieuwste eerst</option><option>Kilometerstand</option>
+        </select>
+      </label>
+    </div>
+    <div class="listing-meta"><span><strong>{{ filteredCars().length }}</strong> auto's gevonden</span><span class="listing-meta-right">België <span>⌄</span></span></div>
+
+    @if (loading()) {
+      <div class="loading-state"><span class="loader"></span> We halen de mooiste vondsten op...</div>
+    } @else if (filteredCars().length) {
+      <div class="car-grid">
+        @for (car of filteredCars(); track car.id) {
+          <article class="car-card" (click)="showDetails(car)" (keydown.enter)="showDetails(car)" tabindex="0">
+            <div class="car-photo">
+              <img [src]="car.imageUrl || placeholderImage" [alt]="car.make + ' ' + car.model" (error)="onImageError($event)" />
+              <span class="photo-badge">{{ car.isDealer ? 'Autodealer' : car.tag || car.fuel }}</span>
+              <button class="favorite-button" [class.favorited]="isFavorite(car)" [attr.aria-label]="isFavorite(car) ? 'Verwijder uit favorieten' : 'Bewaar als favoriet'" (click)="toggleFavorite(car, $event)">
+                {{ isFavorite(car) ? '♥' : '♡' }}
+              </button>
+            </div>
+            <div class="car-info">
+              <div class="car-make">{{ car.make }} <span>·</span> {{ car.year }}</div>
+              <h3>{{ car.model }}</h3>
+              <div class="car-specs"><span>{{ formatMileage(car.mileage) }}</span><i></i><span>{{ car.fuel }}</span><i></i><span>{{ car.transmission }}</span></div>
+              <div class="car-card-bottom"><span class="car-location">⌖ {{ car.location }}</span><strong>{{ formatPrice(car.price) }}</strong></div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="empty-state"><span>⌕</span><h3>Geen auto's gevonden</h3><p>Probeer een ander merk of een andere zoekopdracht.</p>
+        <button class="button button-outline" (click)="searchText.set(''); selectedMake.set('Alle merken')">Wis filters</button>
+      </div>
+    }
+  </section>
+
+  <section class="dealer-section" id="dealers">
+    <div class="dealer-intro">
+      <span class="section-kicker">VOOR AUTODEALERS</span>
+      <h2>Meer showroom.<br /><em>Minder advertentiekosten.</em></h2>
+      <p>Een helder maandtarief, je voorraad zelf beheren en geen opstartkosten. Een betaalbare keuze voor jouw autobedrijf.</p>
+      <span class="dealer-price-note">Voorgestelde introductietarieven · per maand, excl. btw.</span>
+    </div>
+    <div class="dealer-plan-grid">
+      @for (plan of dealerPlans(); track plan.code) {
+        <article class="dealer-plan-card" [class.plan-featured]="plan.code === 'growth'">
+          @if (plan.code === 'growth') { <span class="plan-ribbon">MEEST GEKOZEN</span> }
+          <span class="plan-name">{{ plan.name }}</span>
+          <div class="plan-price">€{{ plan.monthlyPrice }}<span>/ maand</span></div>
+          <span class="plan-limit">{{ plan.description }}</span>
+          <ul><li>Onbeperkt aanpassen of verwijderen</li><li>Eigen dealerprofiel</li><li>Geen opstartkosten</li></ul>
+          <button class="button" [class.button-green]="plan.code === 'growth'" [class.button-outline]="plan.code !== 'growth'" (click)="dealerPlan = plan.code; openDealerSignup()">Kies {{ plan.name }} <span>→</span></button>
+        </article>
+      }
+    </div>
+    <div class="dealer-footer-note"><span>✳</span> Particulier? Je eerste auto-advertentie is gratis. Geen abonnement nodig.</div>
+  </section>
+
+  <section class="seller-banner" id="waarom">
+    <div class="seller-copy"><span class="section-kicker">JOUW AUTO VERDIENT EEN GOEDE MATCH</span>
+      <h2>Verkopen mag<br />ook <em>eenvoudig.</em></h2>
+      <p>Jij kent je auto het best. Deel je verhaal met mensen die 'm écht weten te waarderen.</p>
+      <button class="button button-dark" (click)="openModal('sell')">Plaats je advertentie <span>→</span></button>
+    </div>
+    <div class="seller-illustration" aria-hidden="true"><div class="illustration-sun"></div><div class="illustration-road"></div><span class="illustration-car">↗</span><span class="illustration-note">YOUR<br />NEXT<br />CHAPTER</span></div>
+  </section>
+
+  <section class="trust-row">
+    <div><span class="trust-icon">✳</span><div><strong>Alleen VAG-merken</strong><span>Met aandacht geselecteerd</span></div></div>
+    <div><span class="trust-icon">♡</span><div><strong>Van liefhebber tot liefhebber</strong><span>Een community met passie</span></div></div>
+    <div><span class="trust-icon">↗</span><div><strong>Jij hebt de regie</strong><span>Jouw auto, jouw verhaal</span></div></div>
+  </section>
+</main>
+
+<footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark">A</span><span>Auto<span class="brand-accent">Vinder</span></span></a><span>Een nieuwe bestemming voor mooie auto's.</span><span>Met zorg gemaakt in België <span class="footer-heart">♥</span></span><span>© 2026 AutoVinder</span></footer>
+
+@if (modal()) {
+  <div class="modal-backdrop" (click)="closeModal()" (keydown.escape)="closeModal()">
+    <section class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (keydown.escape)="closeModal()">
+      <button class="modal-close" aria-label="Sluiten" (click)="closeModal()">×</button>
+      @if (modal() === 'login' || modal() === 'register') {
+        <div class="modal-brand"><span class="brand-mark">V</span></div>
+        <span class="section-kicker">{{ modal() === 'login' ? 'WELKOM TERUG' : 'WORD ONDERDEEL VAN DE CLUB' }}</span>
+        <h2>{{ modal() === 'login' ? 'Fijn je weer te zien.' : 'Maak je account aan.' }}</h2>
+        <p class="modal-intro">{{ modal() === 'login' ? 'Log in om je advertentie te plaatsen en je favorieten te bewaren.' : 'Maak een account aan om je auto te verkopen. Gebruik een hoofdletter, kleine letter, cijfer en speciaal teken in je wachtwoord.' }}</p>
+        <form (submit)="submitAuth($event)">
+          @if (modal() === 'register') {
+            <label>Je naam<input type="text" name="displayName" [(ngModel)]="displayName" required minlength="2" maxlength="100" autocomplete="name" placeholder="Hoe mogen we je noemen?" /></label>
+            <fieldset class="account-type-field">
+              <legend>Ik plaats auto's als</legend>
+              <label><input type="radio" name="accountType" value="private" [(ngModel)]="registrationType" /> Particulier — eerste advertentie gratis</label>
+              <label><input type="radio" name="accountType" value="dealer" [(ngModel)]="registrationType" /> Autodealer — meerdere auto's plaatsen</label>
+            </fieldset>
+            @if (registrationType === 'dealer') {
+              <label>Naam van je autobedrijf<input type="text" name="dealerName" [(ngModel)]="dealerName" required minlength="2" maxlength="160" placeholder="bv. Garage De Smet" /></label>
+              <label>Btw-nummer <span class="optional-label">(optioneel)</span><input type="text" name="vatNumber" [(ngModel)]="vatNumber" maxlength="40" placeholder="BE0123456789" /></label>
+              <label>Dealerabonnement<select name="dealerPlan" [(ngModel)]="dealerPlan" required>
+                @for (plan of dealerPlans(); track plan.code) { <option [value]="plan.code">{{ plan.name }} · €{{ plan.monthlyPrice }}/maand · max. {{ plan.listingLimit }} auto's</option> }
+              </select></label>
+              @if (dealerPlansError()) { <p class="form-error" role="alert">{{ dealerPlansError() }}</p> }
+              <p class="auth-hint">Voorgesteld maandtarief, excl. btw. Facturatie wordt nog niet verwerkt; je abonnementskeuze is voor deze MVP.</p>
+            }
+          }
+          <label>E-mailadres<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" placeholder="jij@voorbeeld.be" /></label>
+          <label>Wachtwoord<input type="password" name="password" [(ngModel)]="password" required minlength="8" autocomplete="current-password" placeholder="8+ tekens, hoofdletter, cijfer en teken" /></label>
+          @if (authError) { <p class="form-error" role="alert">{{ authError }}</p> }
+          <button class="button button-green modal-submit" [disabled]="submitting">{{ submitting ? 'Even geduld...' : modal() === 'login' ? 'Inloggen' : registrationType === 'dealer' ? 'Dealeraccount aanmaken' : 'Gratis account aanmaken' }}</button>
+        </form>
+        <p class="modal-switch">{{ modal() === 'login' ? 'Nog geen account?' : 'Heb je al een account?' }}
+          <button (click)="openModal(modal() === 'login' ? 'register' : 'login')">{{ modal() === 'login' ? 'Maak er eentje aan' : 'Log in' }}</button>
+        </p>
+      } @else if (modal() === 'sell') {
+        <span class="section-kicker">JE AUTO OP VAGVINDER</span><h2>Vertel 'ns over je auto.</h2>
+        <p class="modal-intro">{{ accountType() === 'dealer' ? 'Voeg een auto toe aan de voorraad van ' + accountDealerName() + '.' : 'Je eerste advertentie is gratis. Een goed verhaal begint bij de details.' }}</p>
+        <form class="sell-form" (submit)="submitCar($event)">
+          <div class="form-grid">
+            <label>Merk<input name="make" [(ngModel)]="draft.make" list="car-makes" required maxlength="40" placeholder="Kies of typ een merk" /><datalist id="car-makes">@for (make of makes.slice(1); track make) { <option [value]="make"></option> }</datalist></label>
+            <label>Model<input name="model" [(ngModel)]="draft.model" required maxlength="80" placeholder="bv. Golf GTI" /></label>
+            <label>Bouwjaar<input type="number" name="year" [(ngModel)]="draft.year" required min="1950" [max]="2026" /></label>
+            <label>Kilometerstand<input type="number" name="mileage" [(ngModel)]="draft.mileage" required min="0" /></label>
+            <label>Prijs (€)<input type="number" name="price" [(ngModel)]="draft.price" required min="1" /></label>
+            <label>Brandstof<select name="fuel" [(ngModel)]="draft.fuel"><option>Benzine</option><option>Diesel</option><option>Elektrisch</option><option>Hybride</option></select></label>
+            <label>Transmissie<select name="transmission" [(ngModel)]="draft.transmission"><option>Manueel</option><option>Automaat</option></select></label>
+            <label>Locatie<input name="location" [(ngModel)]="draft.location" required maxlength="100" placeholder="bv. Gent" /></label>
+          </div>
+          <label>Foto (URL)<input type="url" name="imageUrl" [(ngModel)]="draft.imageUrl" placeholder="https://..." /></label>
+          <label>Wat maakt 'm bijzonder?<textarea name="description" [(ngModel)]="draft.description" rows="3" maxlength="1000" placeholder="Vertel iets over de staat, het onderhoud of je favoriete ritje."></textarea></label>
+          @if (formError) { <p class="form-error" role="alert">{{ formError }}</p> }
+          @if (accountType() === 'private') { <p class="auth-hint">Particulieren kunnen één gratis auto tegelijk adverteren. Meer auto's? <button type="button" (click)="openDealerSignup()">Bekijk dealerabonnementen.</button></p> }
+          <button class="button button-green modal-submit" [disabled]="submitting">{{ submitting ? 'Advertentie plaatsen...' : 'Plaats mijn advertentie' }}</button>
+        </form>
+      } @else if (modal() === 'dealer-portal') {
+        <span class="section-kicker">DEALERPORTAAL</span>
+        <h2>{{ accountDealerName() || 'Jouw showroom' }}</h2>
+        @if (dealerDashboardLoading()) { <div class="loading-state"><span class="loader"></span> We laden je voorraad...</div> }
+        @if (dealerDashboardError()) { <p class="form-error" role="alert">{{ dealerDashboardError() }}</p> }
+        @if (dealerDashboard(); as dashboard) {
+          <div class="dealer-dashboard-summary">
+            <span>{{ dashboard.activeListings }} van {{ dashboard.listingLimit }} advertenties actief</span>
+            <span>{{ dashboard.plan | uppercase }}-abonnement</span>
+          </div>
+          @if (dashboard.listings.length) {
+            <div class="dealer-inventory">
+              @for (car of dashboard.listings; track car.id) {
+                <article><img [src]="car.imageUrl || placeholderImage" [alt]="car.make + ' ' + car.model" (error)="onImageError($event)" /><span><strong>{{ car.make }} {{ car.model }}</strong><small>{{ formatPrice(car.price) }} · {{ car.location }}</small></span><button class="remove-listing" (click)="removeCar(car)">Verwijderen</button></article>
+              }
+            </div>
+          } @else { <p class="modal-intro">Je showroom is nog leeg. Plaats je eerste auto om te beginnen.</p> }
+          <button class="button button-green modal-submit" [disabled]="dashboard.activeListings >= dashboard.listingLimit" (click)="startDealerListing()">
+            {{ dashboard.activeListings >= dashboard.listingLimit ? 'Advertentielimiet bereikt' : '+ Auto aan mijn voorraad toevoegen' }}
+          </button>
+        }
+      } @else if (modal() === 'my-listings') {
+        <span class="section-kicker">MIJN ADVERTENTIES</span>
+        <h2>Jouw auto's op AutoVinder.</h2>
+        <p class="modal-intro">{{ accountType() === 'dealer' ? accountDealerName() : 'Je eerste advertentie is gratis.' }}</p>
+        @if (dealerDashboardLoading()) { <div class="loading-state"><span class="loader"></span> We laden je advertenties...</div> }
+        @if (dealerDashboardError()) { <p class="form-error" role="alert">{{ dealerDashboardError() }}</p> }
+        @if (!dealerDashboardLoading() && myCars().length === 0) { <p class="modal-intro">Je hebt nog geen actieve advertenties.</p> }
+        <div class="dealer-inventory">
+          @for (car of myCars(); track car.id) {
+            <article><img [src]="car.imageUrl || placeholderImage" [alt]="car.make + ' ' + car.model" (error)="onImageError($event)" /><span><strong>{{ car.make }} {{ car.model }}</strong><small>{{ formatPrice(car.price) }} · {{ car.location }}</small></span><button class="remove-listing" (click)="removeCar(car)">Verwijderen</button></article>
+          }
+        </div>
+        @if (accountType() === 'dealer') {
+          <button class="button button-green modal-submit" (click)="openModal('dealer-portal')">Naar mijn dealerportaal</button>
+        } @else {
+          <p class="auth-hint">Je kunt één auto gratis tegelijk adverteren. Verwijder deze advertentie om plaats te maken voor een andere auto.</p>
+        }
+      } @else if (selectedCar(); as car) {
+        <div class="detail-photo"><img [src]="car.imageUrl || placeholderImage" [alt]="car.make + ' ' + car.model" (error)="onImageError($event)" /></div>
+        <span class="section-kicker">{{ car.make }} · {{ car.year }} · {{ car.location }}</span>
+        <h2>{{ car.model }}</h2><strong class="detail-price">{{ formatPrice(car.price) }}</strong>
+        <div class="detail-specs"><span>{{ formatMileage(car.mileage) }}</span><span>{{ car.fuel }}</span><span>{{ car.transmission }}</span></div>
+        <p class="detail-description">{{ car.description || 'Een mooie auto, klaar voor een nieuwe eigenaar. Neem contact op met de verkoper voor meer informatie.' }}</p>
+        <button class="button button-green modal-submit" (click)="closeModal()">Sluiten</button>
+      }
+    </section>
+  </div>
+}
